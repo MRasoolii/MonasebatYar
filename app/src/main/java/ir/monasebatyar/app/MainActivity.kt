@@ -1,0 +1,334 @@
+package ir.monasebatyar.app
+
+import android.app.*
+import android.content.*
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import android.icu.util.PersianCalendar
+import android.icu.util.IslamicCalendar
+import java.text.SimpleDateFormat
+import java.util.*
+
+private val Teal = Color(0xFF007C7C)
+private val Deep = Color(0xFF005B60)
+private val Ice = Color(0xFFE9FAF8)
+private val Pink = Color(0xFFFF6B86)
+private val Gold = Color(0xFFE7B85B)
+private val Ink = Color(0xFF183B3B)
+
+data class Event(val id: Long = 0, val title: String, val date: Long, val person: String = "", val category: String = "عمومی", val note: String = "", val remind: Boolean = true)
+
+class EventDb(c: Context) : SQLiteOpenHelper(c, "monasebat.db", null, 1) {
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE events(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,date INTEGER NOT NULL,person TEXT NOT NULL,category TEXT NOT NULL,note TEXT NOT NULL,remind INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE people(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE)")
+    }
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    fun events(): List<Event> {
+        val result = mutableListOf<Event>()
+        readableDatabase.rawQuery("SELECT id,title,date,person,category,note,remind FROM events ORDER BY date", null).use { c ->
+            while (c.moveToNext()) result += Event(c.getLong(0), c.getString(1), c.getLong(2), c.getString(3), c.getString(4), c.getString(5), c.getInt(6) == 1)
+        }
+        return result
+    }
+    fun save(e: Event) {
+        val v = android.content.ContentValues().apply {
+            put("title", e.title); put("date", e.date); put("person", e.person); put("category", e.category); put("note", e.note); put("remind", if (e.remind) 1 else 0)
+        }
+        if (e.id == 0L) writableDatabase.insert("events", null, v) else writableDatabase.update("events", v, "id=?", arrayOf(e.id.toString()))
+    }
+    fun delete(id: Long) { writableDatabase.delete("events", "id=?", arrayOf(id.toString())) }
+    fun people(): List<String> {
+        val result = mutableListOf<String>()
+        readableDatabase.rawQuery("SELECT name FROM people ORDER BY name", null).use { c -> while (c.moveToNext()) result += c.getString(0) }
+        return result
+    }
+    fun addPerson(name: String) {
+        if (name.isNotBlank()) {
+            val v = android.content.ContentValues().apply { put("name", name.trim()) }
+            writableDatabase.insertWithOnConflict("people", null, v, SQLiteDatabase.CONFLICT_IGNORE)
+        }
+    }
+}
+
+class MainActivity : ComponentActivity() {
+    private lateinit var db: EventDb
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        db = EventDb(this)
+        if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel("events", "یادآوری مناسبت‌ها", NotificationManager.IMPORTANCE_HIGH)
+        )
+        setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                MaterialTheme(colorScheme = lightColorScheme(primary = Teal, secondary = Pink, background = Ice, surface = Color.White)) { MainUi(db) }
+            }
+        }
+    }
+}
+
+class ReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val title = intent.getStringExtra("title") ?: "یادآوری مناسبت"
+        val n = androidx.core.app.NotificationCompat.Builder(context, "events")
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("مناسبت‌یار").setContentText(title)
+            .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).build()
+        try { androidx.core.app.NotificationManagerCompat.from(context).notify((System.currentTimeMillis() % 100000).toInt(), n) } catch (_: SecurityException) {}
+    }
+}
+
+@Composable
+private fun MainUi(db: EventDb) {
+    var revision by remember { mutableIntStateOf(0) }
+    var page by remember { mutableIntStateOf(0) }
+    var editor by remember { mutableStateOf<Event?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    val events = remember(revision) { db.events() }
+    val people = remember(revision) { db.people() }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+    if (adding || editor != null) {
+        EventForm(editor, people, onCancel = { adding = false; editor = null }, onSave = { event ->
+            db.save(event)
+            if (event.remind) setReminder(db, event)
+            revision++; adding = false; editor = null
+        })
+    } else {
+        Scaffold(containerColor = Ice, bottomBar = {
+            NavigationBar(containerColor = Color.White) {
+                val labels = listOf("خانه", "تقویم", "افزودن", "اشخاص", "تنظیمات")
+                val icons = listOf(Icons.Default.Home, Icons.Default.CalendarMonth, Icons.Default.AddCircle, Icons.Default.People, Icons.Default.Settings)
+                labels.forEachIndexed { index, label ->
+                    NavigationBarItem(selected = page == index, onClick = { if (index == 2) adding = true else page = index },
+                        icon = { Icon(icons[index], null) }, label = { Text(label, fontSize = 10.sp) })
+                }
+            }
+        }) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("مناسبت‌یار", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Deep)
+                        Text("لحظه‌های مهم را فراموش نکن", fontSize = 12.sp, color = Ink.copy(alpha = .65f))
+                    }
+                    Box(Modifier.size(46.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) { Text("♥", fontSize = 25.sp, color = Pink) }
+                }
+                when (page) {
+                    0 -> Home(events, onAdd = { adding = true }, onEdit = { editor = it }, onDelete = { db.delete(it.id); revision++ })
+                    1 -> MonthCalendar(events)
+                    3 -> PeoplePage(people, onAdd = { db.addPerson(it); revision++ })
+                    4 -> SettingsPage()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Home(events: List<Event>, onAdd: () -> Unit, onEdit: (Event) -> Unit, onDelete: (Event) -> Unit) {
+    val start = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+    val upcoming = events.filter { it.date >= start }.sortedBy { it.date }
+    Card(Modifier.fillMaxWidth().padding(vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = Deep), shape = RoundedCornerShape(24.dp)) {
+        Column(Modifier.padding(20.dp)) {
+            Text("امروز، یک فرصت تازه", color = Color.White.copy(alpha = .8f), fontSize = 13.sp)
+            Text(dateLabels(System.currentTimeMillis()), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text("${upcoming.size}", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White); Text("مناسبت پیشِ رو", color = Color.White.copy(alpha = .8f)) }
+                Button(onClick = onAdd, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Deep)) { Icon(Icons.Default.Add, null); Text("ثبت مناسبت") }
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("مناسبت‌های آینده", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Spacer(Modifier.weight(1f)); Text("${events.size} مورد", color = Teal, fontSize = 12.sp)
+    }
+    if (upcoming.isEmpty()) {
+        Column(Modifier.fillMaxWidth().padding(top = 38.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Default.EventAvailable, null, tint = Teal, modifier = Modifier.size(42.dp))
+            Text("هنوز مناسبتی ثبت نکرده‌ای", fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(12.dp))
+            Text("با افزودن یک مناسبت، یادآوری آن را دریافت کن.", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+            OutlinedButton(onClick = onAdd, modifier = Modifier.padding(12.dp)) { Text("افزودن مناسبت") }
+        }
+    } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+        items(upcoming) { e ->
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(e.title, fontWeight = FontWeight.Bold, color = Ink, fontSize = 16.sp)
+                        Text("${e.person.ifBlank { "بدون نام شخص" }} • ${e.category}", fontSize = 12.sp, color = Ink.copy(alpha = .6f))
+                        Text(dateLabels(e.date), fontSize = 11.sp, color = Teal)
+                    }
+                    IconButton(onClick = { onEdit(e) }) { Icon(Icons.Default.Edit, null, tint = Teal) }
+                    IconButton(onClick = { onDelete(e) }) { Icon(Icons.Default.DeleteOutline, null, tint = Pink) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventForm(initial: Event?, people: List<String>, onCancel: () -> Unit, onSave: (Event) -> Unit) {
+    var title by remember { mutableStateOf(initial?.title ?: "") }
+    var date by remember { mutableStateOf(initial?.date ?: System.currentTimeMillis()) }
+    var person by remember { mutableStateOf(initial?.person ?: "") }
+    var category by remember { mutableStateOf(initial?.category ?: "عمومی") }
+    var note by remember { mutableStateOf(initial?.note ?: "") }
+    var remind by remember { mutableStateOf(initial?.remind ?: true) }
+    var showDate by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().background(Ice).padding(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onCancel) { Icon(Icons.Default.ArrowBack, null) }
+            Text(if (initial == null) "ثبت مناسبت جدید" else "ویرایش مناسبت", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Deep)
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("عنوان مناسبت *") }, singleLine = true)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(value = dateLabels(date), onValueChange = {}, modifier = Modifier.fillMaxWidth(), readOnly = true,
+            label = { Text("تاریخ") }, trailingIcon = { IconButton(onClick = { showDate = true }) { Icon(Icons.Default.CalendarMonth, null) } })
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(person, { person = it }, Modifier.fillMaxWidth(), label = { Text("نام شخص (اختیاری)") }, singleLine = true)
+        if (people.isNotEmpty()) Text("افراد ذخیره‌شده: ${people.joinToString("، ")}", fontSize = 11.sp, color = Teal)
+        Spacer(Modifier.height(8.dp))
+        ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+            OutlinedTextField(category, {}, Modifier.menuAnchor().fillMaxWidth(), readOnly = true, label = { Text("دسته‌بندی") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) })
+            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                listOf("عمومی", "عاشقانه", "خانوادگی", "دوستانه", "رسمی / کاری", "شخصی").forEach {
+                    DropdownMenuItem(text = { Text(it) }, onClick = { category = it; expanded = false })
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("یادداشت") }, minLines = 2)
+        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(remind, { remind = it }); Text("برای این مناسبت یادآوری تنظیم شود", fontSize = 13.sp) }
+        if (error) Text("عنوان مناسبت را وارد کن.", color = Pink)
+        Spacer(Modifier.weight(1f))
+        Button(onClick = { if (title.isBlank()) error = true else onSave(Event(initial?.id ?: 0, title.trim(), date, person.trim(), category, note.trim(), remind)) },
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("ذخیره مناسبت", Modifier.padding(6.dp)) }
+    }
+    if (showDate) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = date)
+        DatePickerDialog(onDismissRequest = { showDate = false },
+            confirmButton = { TextButton(onClick = { date = state.selectedDateMillis?.let(::pickerDateToLocalNoon) ?: date; showDate = false }) { Text("تأیید") } },
+            dismissButton = { TextButton(onClick = { showDate = false }) { Text("انصراف") } }) { DatePicker(state, showModeToggle = false) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MonthCalendar(events: List<Event>) {
+    var month by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.MONTH)) }
+    var year by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.YEAR)) }
+    Column {
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { if (month == 0) { month = 11; year-- } else month-- }) { Icon(Icons.Default.ChevronLeft, null) }
+            Text(SimpleDateFormat("MMMM yyyy", Locale("fa")).format(Calendar.getInstance().apply { set(year, month, 1) }.time),
+                Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            IconButton(onClick = { if (month == 11) { month = 0; year++ } else month++ }) { Icon(Icons.Default.ChevronRight, null) }
+        }
+        val cal = Calendar.getInstance().apply { set(year, month, 1) }
+        val first = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7
+        val days = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+        (0 until first).map { 0 }.plus((1..days).toList()).chunked(7).forEach { week ->
+            Row(Modifier.fillMaxWidth()) {
+                week.forEach { day ->
+                    val marked = day > 0 && events.any { e -> Calendar.getInstance().apply { timeInMillis = e.date }.let { it.get(Calendar.YEAR) == year && it.get(Calendar.MONTH) == month && it.get(Calendar.DAY_OF_MONTH) == day } }
+                    Box(Modifier.weight(1f).padding(3.dp).aspectRatio(1f).background(if (marked) Color(0xFFFFF1D9) else Color.White, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                        if (day > 0) Text(day.toString(), color = if (marked) Teal else Ink, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp)); Text("مناسبت‌های این ماه", fontWeight = FontWeight.Bold, color = Ink, fontSize = 17.sp)
+        val inMonth = events.filter { Calendar.getInstance().apply { timeInMillis = it.date }.let { c -> c.get(Calendar.YEAR) == year && c.get(Calendar.MONTH) == month } }
+        if (inMonth.isEmpty()) Text("برای این ماه مناسبتی ثبت نشده است.", Modifier.padding(16.dp), color = Ink.copy(alpha = .6f))
+        else inMonth.forEach { e -> Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.padding(12.dp)) { Text(e.title, fontWeight = FontWeight.Bold, color = Ink); Text(dateLabels(e.date), fontSize = 11.sp, color = Teal) }
+        } }
+    }
+}
+
+@Composable
+private fun PeoplePage(people: List<String>, onAdd: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    Column {
+        Text("اشخاص مهم زندگی", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(vertical = 12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(name, { name = it }, Modifier.weight(1f), label = { Text("نام شخص") }, singleLine = true)
+            IconButton(onClick = { if (name.isNotBlank()) { onAdd(name); name = "" } }) { Icon(Icons.Default.AddCircle, null, tint = Teal, modifier = Modifier.size(32.dp)) }
+        }
+        if (people.isEmpty()) Text("هنوز شخصی اضافه نشده است.", Modifier.padding(18.dp), color = Ink.copy(alpha = .6f))
+        else people.forEach { p -> Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Person, null, tint = Teal); Text(p, Modifier.padding(start = 12.dp), color = Ink) }
+        } }
+    }
+}
+
+@Composable
+private fun SettingsPage() {
+    Column {
+        Text("تنظیمات", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(vertical = 12.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("مناسبت‌یار نسخه ۱.۰.۰", fontWeight = FontWeight.Bold, color = Deep)
+                Text("کاملاً آفلاین • ذخیره‌سازی روی دستگاه", fontSize = 13.sp, color = Ink.copy(alpha = .65f))
+                HorizontalDivider(Modifier.padding(vertical = 12.dp))
+                Text("تقویم‌های شمسی، میلادی و قمری", color = Ink)
+                Text("یادآوری‌ها با اعلان محلی اندروید", color = Ink)
+                Text("اطلاعات فقط روی همین دستگاه نگهداری می‌شود.", fontSize = 12.sp, color = Ink.copy(alpha = .65f))
+            }
+        }
+    }
+}
+
+private fun dateLabels(millis: Long): String {
+    val date = Date(millis)
+    val p = PersianCalendar().apply { time = date }
+    val i = IslamicCalendar().apply { time = date }
+    val g = SimpleDateFormat("yyyy/MM/dd", Locale.US).format(date)
+    return "${p.get(PersianCalendar.YEAR)}/${p.get(PersianCalendar.MONTH) + 1}/${p.get(PersianCalendar.DAY_OF_MONTH)} شمسی • $g میلادی • ${i.get(IslamicCalendar.YEAR)}/${i.get(IslamicCalendar.MONTH) + 1}/${i.get(IslamicCalendar.DAY_OF_MONTH)} قمری"
+}
+
+private fun pickerDateToLocalNoon(millis: Long): Long {
+    val day = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+    return Calendar.getInstance().apply { set(day.year, day.monthValue - 1, day.dayOfMonth, 9, 0, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+}
+
+private fun setReminder(context: Context, event: Event) {
+    val trigger = Calendar.getInstance().apply { timeInMillis = event.date; set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+    if (trigger < System.currentTimeMillis()) return
+    val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    val intent = Intent(context, ReminderReceiver::class.java).putExtra("title", event.title)
+    val pending = PendingIntent.getBroadcast(context, event.id.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    try {
+        if (Build.VERSION.SDK_INT >= 31 && !manager.canScheduleExactAlarms()) manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
+        else manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
+    } catch (_: SecurityException) { manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending) }
+}
