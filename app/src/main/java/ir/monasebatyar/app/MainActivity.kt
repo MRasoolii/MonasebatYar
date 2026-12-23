@@ -191,6 +191,7 @@ private fun Home(events: List<Event>, onAdd: () -> Unit, onEdit: (Event) -> Unit
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EventForm(initial: Event?, people: List<String>, onCancel: () -> Unit, onSave: (Event) -> Unit) {
     var title by remember { mutableStateOf(initial?.title ?: "") }
