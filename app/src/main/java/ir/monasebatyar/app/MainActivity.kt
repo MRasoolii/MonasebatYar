@@ -272,6 +272,7 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
     var selectedHour by remember { mutableIntStateOf(Calendar.getInstance().apply { timeInMillis = initial?.date ?: System.currentTimeMillis() }.get(Calendar.HOUR_OF_DAY)) }
     var selectedMinute by remember { mutableIntStateOf(Calendar.getInstance().apply { timeInMillis = initial?.date ?: System.currentTimeMillis() }.get(Calendar.MINUTE)) }
     var showTime by remember { mutableStateOf(false) }
+    var timeChosen by remember { mutableStateOf(initial != null) }
     var error by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(18.dp)) {
@@ -308,7 +309,7 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
                 Icon(Icons.Default.AccessTime, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    if (initial != null || selectedHour != 0 || selectedMinute != 0)
+                    if (timeChosen)
                         "ساعت: " + String.format(Locale.US, "%02d:%02d", selectedHour, selectedMinute)
                     else "افزودن ساعت",
                     fontSize = 15.sp,
@@ -366,7 +367,7 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
     }
     LaunchedEffect(showTime) {
         if (showTime) {
-            TimePickerDialog(context, { _, hour, minute -> selectedHour = hour; selectedMinute = minute; showTime = false }, selectedHour, selectedMinute, true)
+            TimePickerDialog(context, { _, hour, minute -> selectedHour = hour; selectedMinute = minute; timeChosen = true; showTime = false }, selectedHour, selectedMinute, true)
                 .apply { setOnDismissListener { showTime = false } }.show()
         }
     }
