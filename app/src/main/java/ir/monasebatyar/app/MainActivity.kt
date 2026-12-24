@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ibm.icu.util.PersianCalendar
 import com.ibm.icu.util.IslamicCalendar
+import com.ibm.icu.util.GregorianCalendar
+import com.ibm.icu.util.Calendar as IcuCalendar
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -110,12 +112,13 @@ private fun MainUi(db: EventDb) {
     var page by remember { mutableIntStateOf(0) }
     var editor by remember { mutableStateOf<Event?>(null) }
     var adding by remember { mutableStateOf(false) }
+    var calendarType by remember { mutableStateOf(context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("calendar_type", "persian") ?: "persian") }
     val events = remember(revision) { db.events() }
     val people = remember(revision) { db.people() }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
     if (adding || editor != null) {
-        EventForm(editor, people, onCancel = { adding = false; editor = null }, onSave = { event ->
+        EventForm(editor, people, calendarType, onCancel = { adding = false; editor = null }, onSave = { event ->
             db.save(event)
             if (event.remind) setReminder(context, event)
             revision++; adding = false; editor = null
@@ -140,10 +143,10 @@ private fun MainUi(db: EventDb) {
                     Box(Modifier.size(46.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) { Text("♥", fontSize = 25.sp, color = Pink) }
                 }
                 when (page) {
-                    0 -> Home(events, onAdd = { adding = true }, onEdit = { editor = it }, onDelete = { db.delete(it.id); revision++ })
-                    1 -> MonthCalendar(events)
+                    0 -> Home(events, calendarType, onAdd = { adding = true }, onEdit = { editor = it }, onDelete = { db.delete(it.id); revision++ })
+                    1 -> MonthCalendar(events, calendarType)
                     3 -> PeoplePage(people, onAdd = { db.addPerson(it); revision++ })
-                    4 -> SettingsPage()
+                    4 -> SettingsPage(calendarType) { selected -> calendarType = selected; context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("calendar_type", selected).apply() }
                 }
             }
         }
@@ -151,13 +154,13 @@ private fun MainUi(db: EventDb) {
 }
 
 @Composable
-private fun Home(events: List<Event>, onAdd: () -> Unit, onEdit: (Event) -> Unit, onDelete: (Event) -> Unit) {
+private fun Home(events: List<Event>, calendarType: String, onAdd: () -> Unit, onEdit: (Event) -> Unit, onDelete: (Event) -> Unit) {
     val start = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
     val upcoming = events.filter { it.date >= start }.sortedBy { it.date }
     Card(Modifier.fillMaxWidth().padding(vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = Deep), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(20.dp)) {
             Text("امروز، یک فرصت تازه", color = Color.White.copy(alpha = .8f), fontSize = 13.sp)
-            Text(dateLabels(System.currentTimeMillis()), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(dateLabels(System.currentTimeMillis(), calendarType), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text("${upcoming.size}", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White); Text("مناسبت پیشِ رو", color = Color.White.copy(alpha = .8f)) }
@@ -183,7 +186,7 @@ private fun Home(events: List<Event>, onAdd: () -> Unit, onEdit: (Event) -> Unit
                     Column(Modifier.weight(1f)) {
                         Text(e.title, fontWeight = FontWeight.Bold, color = Ink, fontSize = 16.sp)
                         Text("${e.person.ifBlank { "بدون نام شخص" }} • ${e.category}", fontSize = 12.sp, color = Ink.copy(alpha = .6f))
-                        Text(dateLabels(e.date), fontSize = 11.sp, color = Teal)
+                        Text(dateLabels(e.date, calendarType), fontSize = 11.sp, color = Teal)
                     }
                     IconButton(onClick = { onEdit(e) }) { Icon(Icons.Default.Edit, null, tint = Teal) }
                     IconButton(onClick = { onDelete(e) }) { Icon(Icons.Default.DeleteOutline, null, tint = Pink) }
@@ -195,7 +198,7 @@ private fun Home(events: List<Event>, onAdd: () -> Unit, onEdit: (Event) -> Unit
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EventForm(initial: Event?, people: List<String>, onCancel: () -> Unit, onSave: (Event) -> Unit) {
+private fun EventForm(initial: Event?, people: List<String>, calendarType: String, onCancel: () -> Unit, onSave: (Event) -> Unit) {
     var title by remember { mutableStateOf(initial?.title ?: "") }
     var date by remember { mutableStateOf(initial?.date ?: System.currentTimeMillis()) }
     var person by remember { mutableStateOf(initial?.person ?: "") }
@@ -213,7 +216,7 @@ private fun EventForm(initial: Event?, people: List<String>, onCancel: () -> Uni
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("عنوان مناسبت *") }, singleLine = true)
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = dateLabels(date), onValueChange = {}, modifier = Modifier.fillMaxWidth(), readOnly = true,
+        OutlinedTextField(value = dateLabels(date, calendarType), onValueChange = {}, modifier = Modifier.fillMaxWidth(), readOnly = true,
             label = { Text("تاریخ") }, trailingIcon = { IconButton(onClick = { showDate = true }) { Icon(Icons.Default.CalendarMonth, null) } })
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(person, { person = it }, Modifier.fillMaxWidth(), label = { Text("نام شخص (اختیاری)") }, singleLine = true)
@@ -244,40 +247,49 @@ private fun EventForm(initial: Event?, people: List<String>, onCancel: () -> Uni
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MonthCalendar(events: List<Event>) {
-    var month by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.MONTH)) }
-    var year by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.YEAR)) }
+private fun MonthCalendar(events: List<Event>, calendarType: String) {
+    val today = remember { selectedCalendar(calendarType).apply { timeInMillis = System.currentTimeMillis() } }
+    var month by remember(calendarType) { mutableIntStateOf(today.get(IcuCalendar.MONTH)) }
+    var year by remember(calendarType) { mutableIntStateOf(today.get(IcuCalendar.YEAR)) }
+    val monthCalendar = remember(calendarType, year, month) { selectedCalendar(calendarType).apply { clear(); set(year, month, 1) } }
+    val monthName = monthCalendar.getDisplayName(IcuCalendar.MONTH, IcuCalendar.LONG, Locale("fa")) ?: (month + 1).toString()
+    val first = (monthCalendar.get(IcuCalendar.DAY_OF_WEEK) + 5) % 7
+    val days = monthCalendar.getActualMaximum(IcuCalendar.DAY_OF_MONTH)
     Column {
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (month == 0) { month = 11; year-- } else month-- }) { Icon(Icons.Default.ChevronLeft, null) }
-            Text(SimpleDateFormat("MMMM yyyy", Locale("fa")).format(Calendar.getInstance().apply { set(year, month, 1) }.time),
-                Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            IconButton(onClick = { if (month == 11) { month = 0; year++ } else month++ }) { Icon(Icons.Default.ChevronRight, null) }
+            IconButton(onClick = { if (month == 0) { month = 11; year-- } else month-- }) { Icon(Icons.Default.ChevronRight, null) }
+            Text("$monthName $year", Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            IconButton(onClick = { if (month == 11) { month = 0; year++ } else month++ }) { Icon(Icons.Default.ChevronLeft, null) }
         }
-        val cal = Calendar.getInstance().apply { set(year, month, 1) }
-        val first = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7
-        val days = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+        Row(Modifier.fillMaxWidth()) {
+            listOf("ش", "ی", "د", "س", "چ", "پ", "ج").forEach { Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, color = Teal, fontWeight = FontWeight.Bold) }
+        }
         (0 until first).map { 0 }.plus((1..days).toList()).chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth()) {
                 week.forEach { day ->
-                    val marked = day > 0 && events.any { e -> Calendar.getInstance().apply { timeInMillis = e.date }.let { it.get(Calendar.YEAR) == year && it.get(Calendar.MONTH) == month && it.get(Calendar.DAY_OF_MONTH) == day } }
+                    val marked = day > 0 && events.any { event ->
+                        selectedCalendar(calendarType).apply { timeInMillis = event.date }.let {
+                            it.get(IcuCalendar.YEAR) == year && it.get(IcuCalendar.MONTH) == month && it.get(IcuCalendar.DAY_OF_MONTH) == day
+                        }
+                    }
                     Box(Modifier.weight(1f).padding(3.dp).aspectRatio(1f).background(if (marked) Color(0xFFFFF1D9) else Color.White, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                         if (day > 0) Text(day.toString(), color = if (marked) Teal else Ink, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         }
-        Spacer(Modifier.height(12.dp)); Text("مناسبت‌های این ماه", fontWeight = FontWeight.Bold, color = Ink, fontSize = 17.sp)
-        val inMonth = events.filter { Calendar.getInstance().apply { timeInMillis = it.date }.let { c -> c.get(Calendar.YEAR) == year && c.get(Calendar.MONTH) == month } }
+        Spacer(Modifier.height(12.dp))
+        Text("مناسبت‌های این ماه", fontWeight = FontWeight.Bold, color = Ink, fontSize = 17.sp)
+        val inMonth = events.filter { selectedCalendar(calendarType).apply { timeInMillis = it.date }.let { cal ->
+            cal.get(IcuCalendar.YEAR) == year && cal.get(IcuCalendar.MONTH) == month
+        } }
         if (inMonth.isEmpty()) Text("برای این ماه مناسبتی ثبت نشده است.", Modifier.padding(16.dp), color = Ink.copy(alpha = .6f))
-        else inMonth.forEach { e -> Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Column(Modifier.padding(12.dp)) { Text(e.title, fontWeight = FontWeight.Bold, color = Ink); Text(dateLabels(e.date), fontSize = 11.sp, color = Teal) }
+        else inMonth.forEach { event -> Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.padding(12.dp)) { Text(event.title, fontWeight = FontWeight.Bold, color = Ink); Text(dateLabels(event.date, calendarType), fontSize = 11.sp, color = Teal) }
         } }
     }
 }
-
 @Composable
 private fun PeoplePage(people: List<String>, onAdd: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
@@ -295,7 +307,7 @@ private fun PeoplePage(people: List<String>, onAdd: (String) -> Unit) {
 }
 
 @Composable
-private fun SettingsPage() {
+private fun SettingsPage(calendarType: String, onCalendarChange: (String) -> Unit) {
     Column {
         Text("تنظیمات", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(vertical = 12.dp))
         Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
@@ -303,7 +315,13 @@ private fun SettingsPage() {
                 Text("مناسبت‌یار نسخه ۱.۰.۰", fontWeight = FontWeight.Bold, color = Deep)
                 Text("کاملاً آفلاین • ذخیره‌سازی روی دستگاه", fontSize = 13.sp, color = Ink.copy(alpha = .65f))
                 HorizontalDivider(Modifier.padding(vertical = 12.dp))
-                Text("تقویم‌های شمسی، میلادی و قمری", color = Ink)
+                Text("نوع تقویم", fontWeight = FontWeight.Bold, color = Ink)
+                listOf("persian" to "شمسی", "gregorian" to "میلادی", "islamic" to "قمری").forEach { (value, label) ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = calendarType == value, onClick = { onCalendarChange(value) })
+                        Text(label, color = Ink)
+                    }
+                }
                 Text("یادآوری‌ها با اعلان محلی اندروید", color = Ink)
                 Text("اطلاعات فقط روی همین دستگاه نگهداری می‌شود.", fontSize = 12.sp, color = Ink.copy(alpha = .65f))
             }
@@ -311,12 +329,19 @@ private fun SettingsPage() {
     }
 }
 
-private fun dateLabels(millis: Long): String {
-    val date = Date(millis)
-    val p = PersianCalendar().apply { time = date }
-    val i = IslamicCalendar().apply { time = date }
-    val g = SimpleDateFormat("yyyy/MM/dd", Locale.US).format(date)
-    return "${p.get(PersianCalendar.YEAR)}/${p.get(PersianCalendar.MONTH) + 1}/${p.get(PersianCalendar.DAY_OF_MONTH)} شمسی • $g میلادی • ${i.get(IslamicCalendar.YEAR)}/${i.get(IslamicCalendar.MONTH) + 1}/${i.get(IslamicCalendar.DAY_OF_MONTH)} قمری"
+private fun selectedCalendar(type: String): IcuCalendar = when (type) {
+    "gregorian" -> GregorianCalendar()
+    "islamic" -> IslamicCalendar()
+    else -> PersianCalendar()
+}
+
+private fun dateLabels(millis: Long, type: String): String {
+    val cal = selectedCalendar(type).apply { timeInMillis = millis }
+    val year = cal.get(IcuCalendar.YEAR)
+    val month = cal.get(IcuCalendar.MONTH) + 1
+    val day = cal.get(IcuCalendar.DAY_OF_MONTH)
+    val label = when (type) { "gregorian" -> "میلادی"; "islamic" -> "قمری"; else -> "شمسی" }
+    return "$year/${month.toString().padStart(2, '0')}/${day.toString().padStart(2, '0')} $label"
 }
 
 private fun pickerDateToLocalNoon(millis: Long): Long {
