@@ -154,8 +154,8 @@ private fun MainUi(db: EventDb, darkMode: Boolean, onDarkModeChange: (Boolean) -
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("مناسبت‌یار", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Deep)
-                        Text("لحظه‌های مهم را فراموش نکن", fontSize = 12.sp, color = Ink.copy(alpha = .65f))
+                        Text("مناسبت‌یار", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                        Text("لحظه‌های مهم را فراموش نکن", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
                     }
                     Box(Modifier.size(46.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) { Text("♥", fontSize = 25.sp, color = Pink) }
                 }
@@ -186,23 +186,23 @@ private fun Home(events: List<Event>, calendarType: String, onAdd: () -> Unit, o
         }
     }
     Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("مناسبت‌های آینده", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Text("مناسبت‌های آینده", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.weight(1f)); Text("${events.size} مورد", color = Teal, fontSize = 12.sp)
     }
     if (upcoming.isEmpty()) {
         Column(Modifier.fillMaxWidth().padding(top = 38.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Default.EventAvailable, null, tint = Teal, modifier = Modifier.size(42.dp))
-            Text("هنوز مناسبتی ثبت نکرده‌ای", fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(12.dp))
-            Text("با افزودن یک مناسبت، یادآوری آن را دریافت کن.", color = Ink.copy(alpha = .65f), fontSize = 12.sp)
+            Text("هنوز مناسبتی ثبت نکرده‌ای", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(12.dp))
+            Text("با افزودن یک مناسبت، یادآوری آن را دریافت کن.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f), fontSize = 12.sp)
             OutlinedButton(onClick = onAdd, modifier = Modifier.padding(12.dp)) { Text("افزودن مناسبت") }
         }
     } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
         items(upcoming) { e ->
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(e.title, fontWeight = FontWeight.Bold, color = Ink, fontSize = 16.sp)
-                        Text("${e.person.ifBlank { "بدون نام شخص" }} • ${e.category}", fontSize = 12.sp, color = Ink.copy(alpha = .6f))
+                        Text(e.title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp)
+                        Text("${e.person.ifBlank { "بدون نام شخص" }} • ${e.category}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
                         Text(dateLabels(e.date, calendarType), fontSize = 11.sp, color = Teal)
                     }
                     IconButton(onClick = { onEdit(e) }) { Icon(Icons.Default.Edit, null, tint = Teal) }
@@ -228,7 +228,7 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
     Column(Modifier.fillMaxSize().background(Ice).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onCancel) { Icon(Icons.Default.ArrowBack, null) }
-            Text(if (initial == null) "ثبت مناسبت جدید" else "ویرایش مناسبت", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Deep)
+            Text(if (initial == null) "ثبت مناسبت جدید" else "ویرایش مناسبت", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         }
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("عنوان مناسبت *") }, singleLine = true)
@@ -297,13 +297,13 @@ private fun MonthCalendar(events: List<Event>, calendarType: String) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("مناسبت‌های این ماه", fontWeight = FontWeight.Bold, color = Ink, fontSize = 17.sp)
+        Text("مناسبت‌های این ماه", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp)
         val inMonth = events.filter { selectedCalendar(calendarType).apply { timeInMillis = it.date }.let { cal ->
             cal.get(IcuCalendar.YEAR) == year && cal.get(IcuCalendar.MONTH) == month
         } }
-        if (inMonth.isEmpty()) Text("برای این ماه مناسبتی ثبت نشده است.", Modifier.padding(16.dp), color = Ink.copy(alpha = .6f))
-        else inMonth.forEach { event -> Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Column(Modifier.padding(12.dp)) { Text(event.title, fontWeight = FontWeight.Bold, color = Ink); Text(dateLabels(event.date, calendarType), fontSize = 11.sp, color = Teal) }
+        if (inMonth.isEmpty()) Text("برای این ماه مناسبتی ثبت نشده است.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
+        else inMonth.forEach { event -> Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(12.dp)) { Text(event.title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface); Text(dateLabels(event.date, calendarType), fontSize = 11.sp, color = Teal) }
         } }
     }
 }
@@ -311,14 +311,14 @@ private fun MonthCalendar(events: List<Event>, calendarType: String) {
 private fun PeoplePage(people: List<String>, onAdd: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
     Column {
-        Text("اشخاص مهم زندگی", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(vertical = 12.dp))
+        Text("اشخاص مهم زندگی", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(vertical = 12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(name, { name = it }, Modifier.weight(1f), label = { Text("نام شخص") }, singleLine = true)
             IconButton(onClick = { if (name.isNotBlank()) { onAdd(name); name = "" } }) { Icon(Icons.Default.AddCircle, null, tint = Teal, modifier = Modifier.size(32.dp)) }
         }
-        if (people.isEmpty()) Text("هنوز شخصی اضافه نشده است.", Modifier.padding(18.dp), color = Ink.copy(alpha = .6f))
-        else people.forEach { p -> Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Person, null, tint = Teal); Text(p, Modifier.padding(start = 12.dp), color = Ink) }
+        if (people.isEmpty()) Text("هنوز شخصی اضافه نشده است.", Modifier.padding(18.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
+        else people.forEach { p -> Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Person, null, tint = Teal); Text(p, Modifier.padding(start = 12.dp), color = MaterialTheme.colorScheme.onSurface) }
         } }
     }
 }
@@ -326,11 +326,11 @@ private fun PeoplePage(people: List<String>, onAdd: (String) -> Unit) {
 @Composable
 private fun SettingsPage(calendarType: String, darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit, onCalendarChange: (String) -> Unit) {
     Column {
-        Text("تنظیمات", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(vertical = 12.dp))
+        Text("تنظیمات", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(vertical = 12.dp))
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
-                Text("مناسبت‌یار نسخه ۱.۰.۰", fontWeight = FontWeight.Bold, color = Deep)
-                Text("کاملاً آفلاین • ذخیره‌سازی روی دستگاه", fontSize = 13.sp, color = Ink.copy(alpha = .65f))
+                Text("مناسبت‌یار نسخه ۱.۰.۰", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text("کاملاً آفلاین • ذخیره‌سازی روی دستگاه", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
                 HorizontalDivider(Modifier.padding(vertical = 12.dp))
                 Text("نمایش برنامه", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -342,11 +342,11 @@ private fun SettingsPage(calendarType: String, darkMode: Boolean, onDarkModeChan
                 listOf("persian" to "شمسی", "gregorian" to "میلادی", "islamic" to "قمری").forEach { (value, label) ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = calendarType == value, onClick = { onCalendarChange(value) })
-                        Text(label, color = Ink)
+                        Text(label, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
-                Text("یادآوری‌ها با اعلان محلی اندروید", color = Ink)
-                Text("اطلاعات فقط روی همین دستگاه نگهداری می‌شود.", fontSize = 12.sp, color = Ink.copy(alpha = .65f))
+                Text("یادآوری‌ها با اعلان محلی اندروید", color = MaterialTheme.colorScheme.onSurface)
+                Text("اطلاعات فقط روی همین دستگاه نگهداری می‌شود.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
             }
         }
     }
