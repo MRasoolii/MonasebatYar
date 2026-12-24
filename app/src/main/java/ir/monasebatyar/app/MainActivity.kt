@@ -188,7 +188,7 @@ private fun MainUi(db: EventDb, darkMode: Boolean, onDarkModeChange: (Boolean) -
                 val icons = listOf(Icons.Default.Home, Icons.Default.CalendarMonth, Icons.Default.AddCircle, Icons.Default.People, Icons.Default.Settings)
                 labels.forEachIndexed { index, label ->
                     NavigationBarItem(selected = page == index, onClick = { if (index == 2) adding = true else page = index },
-                        icon = { Icon(icons[index], null) }, label = { Text(label, fontSize = 10.sp) })
+                        icon = { Icon(icons[index], null) }, label = { Text(label, fontSize = 12.sp) })
                 }
             }
         }) { padding ->
@@ -196,7 +196,7 @@ private fun MainUi(db: EventDb, darkMode: Boolean, onDarkModeChange: (Boolean) -
                 Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("مناسبت‌یار", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
-                        Text("لحظه‌های مهم را فراموش نکن", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
+                        Text("لحظه‌های مهم را فراموش نکن", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
                     }
                     Box(Modifier.size(46.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) { Text("♥", fontSize = 25.sp, color = Pink) }
                 }
@@ -219,8 +219,8 @@ private fun Home(events: List<Event>, calendarType: String, onAdd: () -> Unit, o
     val upcoming = events.filter { it.date >= start }.sortedBy { it.date }
     Card(Modifier.fillMaxWidth().padding(vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = Deep), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(20.dp)) {
-            Text("امروز، یک فرصت تازه", color = Color.White.copy(alpha = .8f), fontSize = 13.sp)
-            Text(dateLabels(System.currentTimeMillis(), calendarType), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("امروز، یک فرصت تازه", color = Color.White.copy(alpha = .8f), fontSize = 15.sp)
+            Text(dateLabels(System.currentTimeMillis(), calendarType), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text("${upcoming.size}", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White); Text("مناسبت پیشِ رو", color = Color.White.copy(alpha = .8f)) }
@@ -229,14 +229,14 @@ private fun Home(events: List<Event>, calendarType: String, onAdd: () -> Unit, o
         }
     }
     Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("مناسبت‌های آینده", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.weight(1f)); Text("${events.size} مورد", color = Teal, fontSize = 12.sp)
+        Text("مناسبت‌های آینده", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.weight(1f)); Text("${events.size} مورد", color = Teal, fontSize = 14.sp
     }
     if (upcoming.isEmpty()) {
         Column(Modifier.fillMaxWidth().padding(top = 38.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Default.EventAvailable, null, tint = Teal, modifier = Modifier.size(42.dp))
             Text("هنوز مناسبتی ثبت نکرده‌ای", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(12.dp))
-            Text("با افزودن یک مناسبت، یادآوری آن را دریافت کن.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f), fontSize = 12.sp)
+            Text("با افزودن یک مناسبت، یادآوری آن را دریافت کن.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f), fontSize = 14.sp)
             OutlinedButton(onClick = onAdd, modifier = Modifier.padding(12.dp)) { Text("افزودن مناسبت") }
         }
     } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
