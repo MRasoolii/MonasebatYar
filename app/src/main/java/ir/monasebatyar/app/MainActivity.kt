@@ -287,47 +287,185 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InternalCalendarPicker(calendarType: String, initialDate: Long, onDismiss: () -> Unit, onSelect: (Long) -> Unit) {
     var selectedDate by remember(calendarType, initialDate) { mutableLongStateOf(initialDate) }
-    var visibleMonthMillis by remember(calendarType, initialDate) { mutableLongStateOf(selectedCalendar(calendarType).apply { timeInMillis = initialDate; set(IcuCalendar.DAY_OF_MONTH, 1) }.timeInMillis) }
-    val monthCalendar = remember(calendarType, visibleMonthMillis) { selectedCalendar(calendarType).apply { timeInMillis = visibleMonthMillis; set(IcuCalendar.DAY_OF_MONTH, 1) } }
-    fun shiftVisibleMonth(amount: Int) {
-        visibleMonthMillis = selectedCalendar(calendarType).apply {
+    var visibleMonthMillis by remember(calendarType, initialDate) {
+        mutableLongStateOf(selectedCalendar(calendarType).apply {
+            timeInMillis = initialDate
+            set(IcuCalendar.DAY_OF_MONTH, 1)
+        }.timeInMillis)
+    }
+    var monthMenuExpanded by remember { mutableStateOf(false) }
+    var yearMenuExpanded by remember { mutableStateOf(false) }
+    var yearSearch by remember { mutableStateOf("") }
+
+    val monthCalendar = remember(calendarType, visibleMonthMillis) {
+        selectedCalendar(calendarType).apply {
             timeInMillis = visibleMonthMillis
-            add(IcuCalendar.MONTH, amount)
+            set(IcuCalendar.DAY_OF_MONTH, 1)
+        }
+    }
+    val visibleYear = monthCalendar.get(IcuCalendar.YEAR)
+    val visibleMonth = monthCalendar.get(IcuCalendar.MONTH)
+    val monthNames = (0 until monthCalendar.getActualMaximum(IcuCalendar.MONTH) + 1).map { index ->
+        calendarMonthName(selectedCalendar(calendarType).apply {
+            timeInMillis = visibleMonthMillis
+            set(IcuCalendar.MONTH, index)
+        }, calendarType)
+    }
+    val yearOptions = (maxOf(1, visibleYear - 150)..(visibleYear + 150)).toList()
+        .filter { yearSearch.isBlank() || it.toString().contains(yearSearch.trim()) }
+
+    fun showYearMonth(year: Int, month: Int) {
+        visibleMonthMillis = selectedCalendar(calendarType).apply {
+            clear()
+            set(IcuCalendar.YEAR, year)
+            set(IcuCalendar.MONTH, month)
             set(IcuCalendar.DAY_OF_MONTH, 1)
         }.timeInMillis
     }
+
     val daysInMonth = monthCalendar.getActualMaximum(IcuCalendar.DAY_OF_MONTH)
     val firstDayOffset = (monthCalendar.get(IcuCalendar.DAY_OF_WEEK) + 5) % 7
-    val selectedCal = remember(calendarType, selectedDate) { selectedCalendar(calendarType).apply { timeInMillis = selectedDate } }
+    val selectedCal = remember(calendarType, selectedDate) {
+        selectedCalendar(calendarType).apply { timeInMillis = selectedDate }
+    }
     val selectedDay = selectedCal.get(IcuCalendar.DAY_OF_MONTH)
     val selectedYear = selectedCal.get(IcuCalendar.YEAR)
     val selectedMonth = selectedCal.get(IcuCalendar.MONTH)
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("انتخاب تاریخ") },
-        text = { Column {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                IconButton(onClick = { shiftVisibleMonth(-1) }) { Icon(Icons.Default.ChevronRight, contentDescription = "ماه قبل") }
-                Text("${calendarMonthName(monthCalendar, calendarType)} ${monthCalendar.get(IcuCalendar.YEAR)}", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
-                IconButton(onClick = { shiftVisibleMonth(1) }) { Icon(Icons.Default.ChevronLeft, contentDescription = "ماه بعد") }
-            }
-            Row(Modifier.fillMaxWidth()) { listOf("ش", "ی", "د", "س", "چ", "پ", "ج").forEach { Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) } }
-            (List(firstDayOffset) { 0 } + (1..daysInMonth).toList()).chunked(7).forEach { week ->
-                Row(Modifier.fillMaxWidth()) { week.forEach { day ->
-                    val isSelected = day == selectedDay && monthCalendar.get(IcuCalendar.YEAR) == selectedYear && monthCalendar.get(IcuCalendar.MONTH) == selectedMonth
-                    Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp).clip(RoundedCornerShape(9.dp))
-                        .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable(enabled = day > 0) { selectedDate = selectedCalendar(calendarType).apply { clear(); set(monthCalendar.get(IcuCalendar.YEAR), monthCalendar.get(IcuCalendar.MONTH), day) }.timeInMillis }, contentAlignment = Alignment.Center) {
-                        if (day > 0) Text(day.toString(), color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("انتخاب تاریخ") },
+        text = {
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Year selector on the left
+                    Box(modifier = Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClick = { yearMenuExpanded = true; yearSearch = "" },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("سال: $visibleYear", maxLines = 1)
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                        }
+                        DropdownMenu(
+                            expanded = yearMenuExpanded,
+                            onDismissRequest = { yearMenuExpanded = false },
+                            modifier = Modifier.heightIn(max = 320.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = yearSearch,
+                                onValueChange = { yearSearch = it },
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                                singleLine = true,
+                                label = { Text("جست‌وجوی سال") },
+                                placeholder = { Text("مثلاً ۱۴۰۱") }
+                            )
+                            if (yearOptions.isEmpty()) {
+                                DropdownMenuItem(text = { Text("سالی پیدا نشد") }, onClick = {})
+                            } else {
+                                yearOptions.forEach { year ->
+                                    DropdownMenuItem(
+                                        text = { Text(year.toString()) },
+                                        onClick = {
+                                            showYearMonth(year, visibleMonth)
+                                            yearMenuExpanded = false
+                                            yearSearch = ""
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
-                } }
+                    // Month selector on the right
+                    Box(modifier = Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClick = { monthMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(monthNames.getOrNull(visibleMonth) ?: "ماه", maxLines = 1)
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                        }
+                        DropdownMenu(
+                            expanded = monthMenuExpanded,
+                            onDismissRequest = { monthMenuExpanded = false },
+                            modifier = Modifier.heightIn(max = 320.dp)
+                        ) {
+                            monthNames.forEachIndexed { index, name ->
+                                DropdownMenuItem(
+                                    text = { Text(name) },
+                                    onClick = {
+                                        showYearMonth(visibleYear, index)
+                                        monthMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    listOf("ش", "ی", "د", "س", "چ", "پ", "ج").forEach {
+                        Text(
+                            it,
+                            Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                (List(firstDayOffset) { 0 } + (1..daysInMonth).toList()).chunked(7).forEach { week ->
+                    Row(Modifier.fillMaxWidth()) {
+                        week.forEach { day ->
+                            val isSelected = day == selectedDay &&
+                                visibleYear == selectedYear && visibleMonth == selectedMonth
+                            Box(
+                                Modifier.weight(1f).aspectRatio(1f).padding(2.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(
+                                        if (isSelected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                                    .clickable(enabled = day > 0) {
+                                        selectedDate = selectedCalendar(calendarType).apply {
+                                            clear()
+                                            set(visibleYear, visibleMonth, day)
+                                        }.timeInMillis
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (day > 0) Text(
+                                    day.toString(),
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
+                        }
+                    }
+                }
+                Text(
+                    dateLabels(selectedDate, calendarType),
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
             }
-            Text(dateLabels(selectedDate, calendarType), modifier = Modifier.fillMaxWidth().padding(top = 10.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-        } },
+        },
         confirmButton = { TextButton(onClick = { onSelect(selectedDate) }) { Text("تأیید") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
 }
+
 @Composable
 private fun MonthCalendar(events: List<Event>, calendarType: String) {
     var visibleMonthMillis by remember(calendarType) { mutableLongStateOf(selectedCalendar(calendarType).apply { timeInMillis = System.currentTimeMillis(); set(IcuCalendar.DAY_OF_MONTH, 1) }.timeInMillis) }
