@@ -177,6 +177,7 @@ private fun MainUi(db: EventDb, darkMode: Boolean, onDarkModeChange: (Boolean) -
     LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
     if (adding || editor != null) {
         EventForm(editor, people, calendarType, onCancel = { adding = false; editor = null }, onSave = { event ->
+            if (event.person.isNotBlank()) db.addPerson(event.person)
             db.save(event)
             if (event.remind) setReminder(context, event)
             revision++; adding = false; editor = null
@@ -274,7 +275,8 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
     var showTime by remember { mutableStateOf(false) }
     var timeChosen by remember { mutableStateOf(initial != null) }
     var error by remember { mutableStateOf(false) }
-    var expanded by remember { mutableStateOf(false) }
+    var categoryExpanded by remember { mutableStateOf(false) }
+    var personExpanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onCancel) { Icon(Icons.Default.ArrowBack, null) }
@@ -318,15 +320,57 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
             }
         }
         Spacer(Modifier.height(4.dp))
-        OutlinedTextField(person, { person = it }, Modifier.fillMaxWidth(), label = { Text("نام شخص (اختیاری)") }, singleLine = true)
-        if (people.isNotEmpty()) Text("افراد ذخیره‌شده: ${people.joinToString("، ")}", fontSize = 11.sp, color = Teal)
+        ExposedDropdownMenuBox(
+            expanded = personExpanded,
+            onExpandedChange = { personExpanded = it }
+        ) {
+            OutlinedTextField(
+                value = person,
+                onValueChange = { person = it },
+                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                label = { Text("نام شخص (اختیاری)") },
+                singleLine = true,
+                trailingIcon = {
+                    ExposedDropdownMenuDefaults.TrailingIcon(personExpanded)
+                }
+            )
+            ExposedDropdownMenu(
+                expanded = personExpanded && people.isNotEmpty(),
+                onDismissRequest = { personExpanded = false }
+            ) {
+                people.forEach { savedPerson ->
+                    DropdownMenuItem(
+                        text = { Text(savedPerson) },
+                        onClick = {
+                            person = savedPerson
+                            personExpanded = false
+                        }
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(8.dp))
-        ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-            OutlinedTextField(category, {}, Modifier.menuAnchor().fillMaxWidth(), readOnly = true, label = { Text("دسته‌بندی") },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) })
-            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        ExposedDropdownMenuBox(
+            expanded = categoryExpanded,
+            onExpandedChange = { categoryExpanded = it }
+        ) {
+            OutlinedTextField(
+                category,
+                {},
+                Modifier.menuAnchor().fillMaxWidth(),
+                readOnly = true,
+                label = { Text("دسته‌بندی") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(categoryExpanded) }
+            )
+            ExposedDropdownMenu(
+                expanded = categoryExpanded,
+                onDismissRequest = { categoryExpanded = false }
+            ) {
                 listOf("عمومی", "عاشقانه", "خانوادگی", "دوستانه", "رسمی / کاری", "شخصی").forEach {
-                    DropdownMenuItem(text = { Text(it) }, onClick = { category = it; expanded = false })
+                    DropdownMenuItem(
+                        text = { Text(it) },
+                        onClick = { category = it; categoryExpanded = false }
+                    )
                 }
             }
         }
