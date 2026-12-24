@@ -652,7 +652,7 @@ private fun pickerDateToLocalNoon(millis: Long): Long {
 }
 
 private fun setReminder(context: Context, event: Event) {
-    val trigger = Calendar.getInstance().apply { timeInMillis = event.date; set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+    val trigger = event.date
     if (trigger < System.currentTimeMillis()) return
     val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val intent = Intent(context, ReminderReceiver::class.java).putExtra("title", event.title)
