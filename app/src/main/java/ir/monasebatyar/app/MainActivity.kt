@@ -89,8 +89,24 @@ class MainActivity : ComponentActivity() {
             NotificationChannel("events", "یادآوری مناسبت‌ها", NotificationManager.IMPORTANCE_HIGH)
         )
         setContent {
+            var darkMode by remember {
+                mutableStateOf(getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("dark_mode", false))
+            }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MaterialTheme(colorScheme = lightColorScheme(primary = Teal, secondary = Pink, background = Ice, surface = Color.White)) { MainUi(db) }
+                val colors = if (darkMode) darkColorScheme(
+                    primary = Color(0xFF55D6C8), secondary = Pink,
+                    background = Color(0xFF101B1B), surface = Color(0xFF1D2B2B),
+                    onBackground = Color(0xFFE8F4F2), onSurface = Color(0xFFE8F4F2)
+                ) else lightColorScheme(
+                    primary = Teal, secondary = Pink, background = Ice, surface = Color.White,
+                    onBackground = Ink, onSurface = Ink
+                )
+                MaterialTheme(colorScheme = colors) {
+                    MainUi(db, darkMode) { enabled ->
+                        darkMode = enabled
+                        getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putBoolean("dark_mode", enabled).apply()
+                    }
+                }
             }
         }
     }
@@ -107,7 +123,7 @@ class ReminderReceiver : BroadcastReceiver() {
 }
 
 @Composable
-private fun MainUi(db: EventDb) {
+private fun MainUi(db: EventDb, darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
     val context = LocalContext.current
     var revision by remember { mutableIntStateOf(0) }
     var page by remember { mutableIntStateOf(0) }
@@ -125,8 +141,8 @@ private fun MainUi(db: EventDb) {
             revision++; adding = false; editor = null
         })
     } else {
-        Scaffold(containerColor = Ice, bottomBar = {
-            NavigationBar(containerColor = Color.White) {
+        Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 val labels = listOf("خانه", "تقویم", "افزودن", "اشخاص", "تنظیمات")
                 val icons = listOf(Icons.Default.Home, Icons.Default.CalendarMonth, Icons.Default.AddCircle, Icons.Default.People, Icons.Default.Settings)
                 labels.forEachIndexed { index, label ->
@@ -147,7 +163,7 @@ private fun MainUi(db: EventDb) {
                     0 -> Home(events, calendarType, onAdd = { adding = true }, onEdit = { editor = it }, onDelete = { db.delete(it.id); revision++ })
                     1 -> MonthCalendar(events, calendarType)
                     3 -> PeoplePage(people, onAdd = { db.addPerson(it); revision++ })
-                    4 -> SettingsPage(calendarType) { selected -> calendarType = selected; context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("calendar_type", selected).apply() }
+                    4 -> SettingsPage(calendarType, darkMode, onDarkModeChange) { selected -> calendarType = selected; context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("calendar_type", selected).apply() }
                 }
             }
         }
@@ -308,15 +324,21 @@ private fun PeoplePage(people: List<String>, onAdd: (String) -> Unit) {
 }
 
 @Composable
-private fun SettingsPage(calendarType: String, onCalendarChange: (String) -> Unit) {
+private fun SettingsPage(calendarType: String, darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit, onCalendarChange: (String) -> Unit) {
     Column {
         Text("تنظیمات", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(vertical = 12.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp)) {
                 Text("مناسبت‌یار نسخه ۱.۰.۰", fontWeight = FontWeight.Bold, color = Deep)
                 Text("کاملاً آفلاین • ذخیره‌سازی روی دستگاه", fontSize = 13.sp, color = Ink.copy(alpha = .65f))
                 HorizontalDivider(Modifier.padding(vertical = 12.dp))
-                Text("نوع تقویم", fontWeight = FontWeight.Bold, color = Ink)
+                Text("نمایش برنامه", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("حالت تاریک", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
+                    Switch(checked = darkMode, onCheckedChange = onDarkModeChange)
+                }
+                HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                Text("نوع تقویم", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 listOf("persian" to "شمسی", "gregorian" to "میلادی", "islamic" to "قمری").forEach { (value, label) ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = calendarType == value, onClick = { onCalendarChange(value) })
