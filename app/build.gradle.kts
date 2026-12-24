@@ -29,5 +29,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("com.ibm.icu:icu4j:76.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
