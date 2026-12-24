@@ -309,7 +309,7 @@ private fun InternalCalendarPicker(calendarType: String, initialDate: Long, onDi
         text = { Column {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 IconButton(onClick = { shiftVisibleMonth(-1) }) { Icon(Icons.Default.ChevronRight, contentDescription = "ماه قبل") }
-                Text("${monthCalendar.getDisplayName(Locale("fa")) ?: (monthCalendar.get(IcuCalendar.MONTH) + 1)} ${monthCalendar.get(IcuCalendar.YEAR)}", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                Text("${calendarMonthName(monthCalendar, calendarType)} ${monthCalendar.get(IcuCalendar.YEAR)}", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
                 IconButton(onClick = { shiftVisibleMonth(1) }) { Icon(Icons.Default.ChevronLeft, contentDescription = "ماه بعد") }
             }
             Row(Modifier.fillMaxWidth()) { listOf("ش", "ی", "د", "س", "چ", "پ", "ج").forEach { Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) } }
@@ -334,7 +334,7 @@ private fun MonthCalendar(events: List<Event>, calendarType: String) {
     val monthCalendar = remember(calendarType, visibleMonthMillis) { selectedCalendar(calendarType).apply { timeInMillis = visibleMonthMillis; set(IcuCalendar.DAY_OF_MONTH, 1) } }
     val year = monthCalendar.get(IcuCalendar.YEAR)
     val month = monthCalendar.get(IcuCalendar.MONTH)
-    val monthName = monthCalendar.getDisplayName(Locale("fa")) ?: (month + 1).toString()
+    val monthName = calendarMonthName(monthCalendar, calendarType)
     fun shiftVisibleMonth(amount: Int) {
         visibleMonthMillis = selectedCalendar(calendarType).apply {
             timeInMillis = visibleMonthMillis
@@ -421,6 +421,16 @@ private fun SettingsPage(calendarType: String, darkMode: Boolean, onDarkModeChan
             }
         }
     }
+}
+
+private fun calendarMonthName(calendar: IcuCalendar, type: String): String {
+    val month = calendar.get(IcuCalendar.MONTH)
+    val names = when (type) {
+        "gregorian" -> listOf("ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر")
+        "islamic" -> listOf("محرم", "صفر", "ربیع‌الاول", "ربیع‌الثانی", "جمادی‌الاول", "جمادی‌الثانی", "رجب", "شعبان", "رمضان", "شوال", "ذی‌القعده", "ذی‌الحجه")
+        else -> listOf("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
+    }
+    return names.getOrNull(month) ?: (month + 1).toString()
 }
 
 private fun selectedCalendar(type: String): IcuCalendar = when (type) {
