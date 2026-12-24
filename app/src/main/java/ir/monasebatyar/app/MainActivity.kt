@@ -285,11 +285,35 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
         OutlinedTextField(value = dateLabels(date, calendarType), onValueChange = {}, modifier = Modifier.fillMaxWidth(), readOnly = true,
             label = { Text("تاریخ") }, trailingIcon = { IconButton(onClick = { showDate = true }) { Icon(Icons.Default.CalendarMonth, null) } })
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = timeEnabled, onCheckedChange = { timeEnabled = it })
-            Text("تعیین ساعت (اختیاری)", fontSize = 14.sp)
-            if (timeEnabled) {
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { showTime = true }) { Text(String.format(Locale.US, "%02d:%02d", selectedHour, selectedMinute), fontSize = 16.sp) }
+            Checkbox(
+                checked = timeEnabled,
+                onCheckedChange = { timeEnabled = it },
+                colors = CheckboxDefaults.colors(
+                    checkedColor = Teal,
+                    uncheckedColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                    checkmarkColor = Color.White
+                )
+            )
+            Text(
+                "تعیین ساعت (اختیاری)",
+                fontSize = 15.sp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        if (timeEnabled) {
+            TextButton(
+                onClick = { showTime = true },
+                modifier = Modifier.align(Alignment.Start)
+            ) {
+                Icon(Icons.Default.AccessTime, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (initial != null || selectedHour != 0 || selectedMinute != 0)
+                        "ساعت: " + String.format(Locale.US, "%02d:%02d", selectedHour, selectedMinute)
+                    else "افزودن ساعت",
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -307,7 +331,22 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
         }
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("یادداشت") }, minLines = 2)
-        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(remind, { remind = it }); Text("برای این مناسبت یادآوری تنظیم شود", fontSize = 13.sp) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(
+                checked = remind,
+                onCheckedChange = { remind = it },
+                colors = CheckboxDefaults.colors(
+                    checkedColor = Teal,
+                    uncheckedColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                    checkmarkColor = Color.White
+                )
+            )
+            Text(
+                "برای این مناسبت یادآوری تنظیم شود",
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
         if (error) Text("عنوان مناسبت را وارد کن.", color = Pink)
         Spacer(Modifier.weight(1f))
         Button(onClick = { if (title.isBlank()) error = true else {
