@@ -315,10 +315,10 @@ private fun InternalCalendarPicker(calendarType: String, initialDate: Long, onDi
             Row(Modifier.fillMaxWidth()) { listOf("ش", "ی", "د", "س", "چ", "پ", "ج").forEach { Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) } }
             (List(firstDayOffset) { 0 } + (1..daysInMonth).toList()).chunked(7).forEach { week ->
                 Row(Modifier.fillMaxWidth()) { week.forEach { day ->
-                    val isSelected = day == selectedDay && displayYear == selectedYear && displayMonth == selectedMonth
+                    val isSelected = day == selectedDay && monthCalendar.get(IcuCalendar.YEAR) == selectedYear && monthCalendar.get(IcuCalendar.MONTH) == selectedMonth
                     Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp).clip(RoundedCornerShape(9.dp))
                         .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable(enabled = day > 0) { selectedDate = selectedCalendar(calendarType).apply { clear(); set(displayYear, displayMonth, day) }.timeInMillis }, contentAlignment = Alignment.Center) {
+                        .clickable(enabled = day > 0) { selectedDate = selectedCalendar(calendarType).apply { clear(); set(monthCalendar.get(IcuCalendar.YEAR), monthCalendar.get(IcuCalendar.MONTH), day) }.timeInMillis }, contentAlignment = Alignment.Center) {
                         if (day > 0) Text(day.toString(), color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
                     }
                 } }
