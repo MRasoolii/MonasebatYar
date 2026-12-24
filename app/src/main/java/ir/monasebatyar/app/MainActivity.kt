@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -224,7 +226,7 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
     var showDate by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().background(Ice).padding(18.dp)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onCancel) { Icon(Icons.Default.ArrowBack, null) }
             Text(if (initial == null) "ثبت مناسبت جدید" else "ویرایش مناسبت", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -256,13 +258,46 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("ذخیره مناسبت", Modifier.padding(6.dp)) }
     }
     if (showDate) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = date)
-        DatePickerDialog(onDismissRequest = { showDate = false },
-            confirmButton = { TextButton(onClick = { date = state.selectedDateMillis?.let(::pickerDateToLocalNoon) ?: date; showDate = false }) { Text("تأیید") } },
-            dismissButton = { TextButton(onClick = { showDate = false }) { Text("انصراف") } }) { DatePicker(state, showModeToggle = false) }
+        InternalCalendarPicker(calendarType = calendarType, initialDate = date, onDismiss = { showDate = false }, onSelect = { date = it; showDate = false })
     }
 }
 
+@Composable
+private fun InternalCalendarPicker(calendarType: String, initialDate: Long, onDismiss: () -> Unit, onSelect: (Long) -> Unit) {
+    var selectedDate by remember(calendarType, initialDate) { mutableLongStateOf(initialDate) }
+    val initialCalendar = remember(calendarType, initialDate) { selectedCalendar(calendarType).apply { timeInMillis = initialDate } }
+    var displayYear by remember(calendarType, initialDate) { mutableIntStateOf(initialCalendar.get(IcuCalendar.YEAR)) }
+    var displayMonth by remember(calendarType, initialDate) { mutableIntStateOf(initialCalendar.get(IcuCalendar.MONTH)) }
+    val monthCalendar = remember(calendarType, displayYear, displayMonth) { selectedCalendar(calendarType).apply { clear(); set(displayYear, displayMonth, 1) } }
+    val daysInMonth = monthCalendar.getActualMaximum(IcuCalendar.DAY_OF_MONTH)
+    val firstDayOffset = (monthCalendar.get(IcuCalendar.DAY_OF_WEEK) + 5) % 7
+    val selectedCal = remember(calendarType, selectedDate) { selectedCalendar(calendarType).apply { timeInMillis = selectedDate } }
+    val selectedDay = selectedCal.get(IcuCalendar.DAY_OF_MONTH)
+    val selectedYear = selectedCal.get(IcuCalendar.YEAR)
+    val selectedMonth = selectedCal.get(IcuCalendar.MONTH)
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("انتخاب تاریخ") },
+        text = { Column {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                IconButton(onClick = { if (displayMonth == 0) { displayMonth = monthCalendar.getActualMaximum(IcuCalendar.MONTH); displayYear-- } else displayMonth-- }) { Icon(Icons.Default.ChevronRight, contentDescription = "ماه قبل") }
+                Text("${monthCalendar.getDisplayName(IcuCalendar.MONTH, IcuCalendar.LONG, Locale(\"fa\")) ?: (displayMonth + 1)} $displayYear", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                IconButton(onClick = { if (displayMonth >= monthCalendar.getActualMaximum(IcuCalendar.MONTH)) { displayMonth = 0; displayYear++ } else displayMonth++ }) { Icon(Icons.Default.ChevronLeft, contentDescription = "ماه بعد") }
+            }
+            Row(Modifier.fillMaxWidth()) { listOf("ش", "ی", "د", "س", "چ", "پ", "ج").forEach { Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) } }
+            (List(firstDayOffset) { 0 } + (1..daysInMonth).toList()).chunked(7).forEach { week ->
+                Row(Modifier.fillMaxWidth()) { week.forEach { day ->
+                    val isSelected = day == selectedDay && displayYear == selectedYear && displayMonth == selectedMonth
+                    Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp).clip(RoundedCornerShape(9.dp))
+                        .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable(enabled = day > 0) { selectedDate = selectedCalendar(calendarType).apply { clear(); set(displayYear, displayMonth, day) }.timeInMillis }, contentAlignment = Alignment.Center) {
+                        if (day > 0) Text(day.toString(), color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                    }
+                } }
+            }
+            Text(dateLabels(selectedDate, calendarType), modifier = Modifier.fillMaxWidth().padding(top = 10.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        } },
+        confirmButton = { TextButton(onClick = { onSelect(selectedDate) }) { Text("تأیید") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+}
 @Composable
 private fun MonthCalendar(events: List<Event>, calendarType: String) {
     val today = remember { selectedCalendar(calendarType).apply { timeInMillis = System.currentTimeMillis() } }
@@ -289,8 +324,8 @@ private fun MonthCalendar(events: List<Event>, calendarType: String) {
                             it.get(IcuCalendar.YEAR) == year && it.get(IcuCalendar.MONTH) == month && it.get(IcuCalendar.DAY_OF_MONTH) == day
                         }
                     }
-                    Box(Modifier.weight(1f).padding(3.dp).aspectRatio(1f).background(if (marked) Color(0xFFFFF1D9) else Color.White, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                        if (day > 0) Text(day.toString(), color = if (marked) Teal else Ink, fontWeight = FontWeight.SemiBold)
+                    Box(Modifier.weight(1f).padding(3.dp).aspectRatio(1f).background(if (marked) (if (MaterialTheme.colorScheme.background == Color(0xFF101B1B)) Color(0xFF57452A) else Color(0xFFFFF1D9)) else MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                        if (day > 0) Text(day.toString(), color = if (marked) (if (MaterialTheme.colorScheme.background == Color(0xFF101B1B)) Gold else Teal) else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
