@@ -554,7 +554,7 @@ private fun InternalCalendarPicker(calendarType: String, initialDate: Long, onDi
                 }
                 (List(firstDayOffset) { 0 } + (1..daysInMonth).toList()).chunked(7).forEach { week ->
                     Row(Modifier.fillMaxWidth()) {
-                        week.forEach { day ->
+                        (week + List(7 - week.size) { 0 }).forEach { day ->
                             val isSelected = day == selectedDay &&
                                 visibleYear == selectedYear && visibleMonth == selectedMonth
                             Box(
@@ -623,7 +623,7 @@ private fun MonthCalendar(events: List<Event>, calendarType: String) {
         }
         (0 until first).map { 0 }.plus((1..days).toList()).chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth()) {
-                week.forEach { day ->
+                (week + List(7 - week.size) { 0 }).forEach { day ->
                     val marked = day > 0 && events.any { event ->
                         selectedCalendar(calendarType).apply { timeInMillis = event.date }.let {
                             it.get(IcuCalendar.YEAR) == year && it.get(IcuCalendar.MONTH) == month && it.get(IcuCalendar.DAY_OF_MONTH) == day
