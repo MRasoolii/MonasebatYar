@@ -42,6 +42,7 @@ import com.ibm.icu.util.GregorianCalendar
 import com.ibm.icu.util.Calendar as IcuCalendar
 import java.text.SimpleDateFormat
 import java.util.*
+import kotlinx.coroutines.delay
 
 private val Teal = Color(0xFF007C7C)
 private val Deep = Color(0xFF005B60)
@@ -212,6 +213,8 @@ private fun MainUi(db: EventDb, darkMode: Boolean, onDarkModeChange: (Boolean) -
 
 @Composable
 private fun Home(events: List<Event>, calendarType: String, onAdd: () -> Unit, onEdit: (Event) -> Unit, onDelete: (Event) -> Unit) {
+    var clockTick by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) { while (true) { delay(60_000L); clockTick++ } }
     val start = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
     val upcoming = events.filter { it.date >= start }.sortedBy { it.date }
     Card(Modifier.fillMaxWidth().padding(vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = Deep), shape = RoundedCornerShape(24.dp)) {
@@ -244,7 +247,7 @@ private fun Home(events: List<Event>, calendarType: String, onAdd: () -> Unit, o
                         Text(e.title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp)
                         Text("${e.person.ifBlank { "بدون نام شخص" }} • ${e.category}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .75f))
                         Text(dateLabels(e.date, calendarType), fontSize = 13.sp, color = Teal)
-                        Text(countdownLabel(e.date), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Gold, modifier = Modifier.padding(top = 5.dp))
+                        Text(countdownLabel(e.date, clockTick), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Gold, modifier = Modifier.padding(top = 5.dp))
                     }
                     IconButton(onClick = { onEdit(e) }) { Icon(Icons.Default.Edit, null, tint = Teal) }
                     IconButton(onClick = { onDelete(e) }) { Icon(Icons.Default.DeleteOutline, null, tint = Pink) }
@@ -265,8 +268,8 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
     var remind by remember { mutableStateOf(initial?.remind ?: true) }
     var showDate by remember { mutableStateOf(false) }
     var timeEnabled by remember { mutableStateOf(initial != null) }
-    var selectedHour by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
-    var selectedMinute by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.MINUTE)) }
+    var selectedHour by remember { mutableIntStateOf(Calendar.getInstance().apply { timeInMillis = initial?.date ?: System.currentTimeMillis() }.get(Calendar.HOUR_OF_DAY)) }
+    var selectedMinute by remember { mutableIntStateOf(Calendar.getInstance().apply { timeInMillis = initial?.date ?: System.currentTimeMillis() }.get(Calendar.MINUTE)) }
     var showTime by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
@@ -321,9 +324,11 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
     if (showDate) {
         InternalCalendarPicker(calendarType = calendarType, initialDate = date, onDismiss = { showDate = false }, onSelect = { date = it; showDate = false })
     }
-    if (showTime) {
-        TimePickerDialog(context, { _, hour, minute -> selectedHour = hour; selectedMinute = minute }, selectedHour, selectedMinute, true).show()
-        LaunchedEffect(Unit) { showTime = false }
+    LaunchedEffect(showTime) {
+        if (showTime) {
+            TimePickerDialog(context, { _, hour, minute -> selectedHour = hour; selectedMinute = minute; showTime = false }, selectedHour, selectedMinute, true)
+                .apply { setOnDismissListener { showTime = false } }.show()
+        }
     }
 }
 
@@ -601,7 +606,8 @@ private fun SettingsPage(calendarType: String, darkMode: Boolean, onDarkModeChan
     }
 }
 
-private fun countdownLabel(targetMillis: Long): String {
+private fun countdownLabel(targetMillis: Long, refreshKey: Long = 0L): String {
+    refreshKey.hashCode()
     val remaining = targetMillis - System.currentTimeMillis()
     if (remaining <= 0L) return "زمان این مناسبت رسیده است"
     val hourMillis = 60L * 60L * 1000L
