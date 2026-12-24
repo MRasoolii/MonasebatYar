@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -45,6 +47,29 @@ private val Ice = Color(0xFFE9FAF8)
 private val Pink = Color(0xFFFF6B86)
 private val Gold = Color(0xFFE7B85B)
 private val Ink = Color(0xFF183B3B)
+
+private val BNazanin = FontFamily(Font(R.font.b_nazanin))
+
+private fun appTypography(): Typography {
+    val base = Typography()
+    return base.copy(
+        displayLarge = base.displayLarge.copy(fontFamily = BNazanin),
+        displayMedium = base.displayMedium.copy(fontFamily = BNazanin),
+        displaySmall = base.displaySmall.copy(fontFamily = BNazanin),
+        headlineLarge = base.headlineLarge.copy(fontFamily = BNazanin),
+        headlineMedium = base.headlineMedium.copy(fontFamily = BNazanin),
+        headlineSmall = base.headlineSmall.copy(fontFamily = BNazanin),
+        titleLarge = base.titleLarge.copy(fontFamily = BNazanin),
+        titleMedium = base.titleMedium.copy(fontFamily = BNazanin),
+        titleSmall = base.titleSmall.copy(fontFamily = BNazanin),
+        bodyLarge = base.bodyLarge.copy(fontFamily = BNazanin),
+        bodyMedium = base.bodyMedium.copy(fontFamily = BNazanin),
+        bodySmall = base.bodySmall.copy(fontFamily = BNazanin),
+        labelLarge = base.labelLarge.copy(fontFamily = BNazanin),
+        labelMedium = base.labelMedium.copy(fontFamily = BNazanin),
+        labelSmall = base.labelSmall.copy(fontFamily = BNazanin)
+    )
+}
 
 data class Event(val id: Long = 0, val title: String, val date: Long, val person: String = "", val category: String = "عمومی", val note: String = "", val remind: Boolean = true)
 
@@ -102,7 +127,7 @@ class MainActivity : ComponentActivity() {
                     primary = Teal, secondary = Pink, background = Ice, surface = Color.White,
                     onBackground = Ink, onSurface = Ink
                 )
-                MaterialTheme(colorScheme = colors) {
+                MaterialTheme(colorScheme = colors, typography = appTypography()) {
                     MainUi(db, darkMode) { enabled ->
                         darkMode = enabled
                         getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putBoolean("dark_mode", enabled).apply()
