@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ibm.icu.text.DateFormat
 import com.ibm.icu.util.PersianCalendar
 import com.ibm.icu.util.IslamicCalendar
 import com.ibm.icu.util.GregorianCalendar
@@ -253,7 +254,7 @@ private fun MonthCalendar(events: List<Event>, calendarType: String) {
     var month by remember(calendarType) { mutableIntStateOf(today.get(IcuCalendar.MONTH)) }
     var year by remember(calendarType) { mutableIntStateOf(today.get(IcuCalendar.YEAR)) }
     val monthCalendar = remember(calendarType, year, month) { selectedCalendar(calendarType).apply { clear(); set(year, month, 1) } }
-    val monthName = monthCalendar.getDisplayName(IcuCalendar.MONTH, IcuCalendar.LONG, Locale("fa")) ?: (month + 1).toString()
+    val monthName = monthCalendar.getDisplayName(IcuCalendar.MONTH, DateFormat.LONG, Locale("fa")) ?: (month + 1).toString()
     val first = (monthCalendar.get(IcuCalendar.DAY_OF_WEEK) + 5) % 7
     val days = monthCalendar.getActualMaximum(IcuCalendar.DAY_OF_MONTH)
     Column {
