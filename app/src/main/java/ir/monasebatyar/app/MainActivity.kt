@@ -23,14 +23,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.icu.util.PersianCalendar
-import android.icu.util.IslamicCalendar
+import com.ibm.icu.util.PersianCalendar
+import com.ibm.icu.util.IslamicCalendar
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -104,6 +105,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
 @Composable
 private fun MainUi(db: EventDb) {
+    val context = LocalContext.current
     var revision by remember { mutableIntStateOf(0) }
     var page by remember { mutableIntStateOf(0) }
     var editor by remember { mutableStateOf<Event?>(null) }
@@ -115,7 +117,7 @@ private fun MainUi(db: EventDb) {
     if (adding || editor != null) {
         EventForm(editor, people, onCancel = { adding = false; editor = null }, onSave = { event ->
             db.save(event)
-            if (event.remind) setReminder(db, event)
+            if (event.remind) setReminder(context, event)
             revision++; adding = false; editor = null
         })
     } else {
