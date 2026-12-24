@@ -1,6 +1,7 @@
 package ir.monasebatyar.app
 
 import android.app.*
+import android.widget.Toast
 import android.content.*
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
@@ -8,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -155,6 +157,18 @@ private fun MainUi(db: EventDb, darkMode: Boolean, onDarkModeChange: (Boolean) -
     var page by remember { mutableIntStateOf(0) }
     var editor by remember { mutableStateOf<Event?>(null) }
     var adding by remember { mutableStateOf(false) }
+    var lastBackPress by remember { mutableLongStateOf(0L) }
+    BackHandler {
+        when {
+            adding || editor != null -> { adding = false; editor = null }
+            page != 0 -> page = 0
+            else -> {
+                val now = System.currentTimeMillis()
+                if (now - lastBackPress < 2000L) (context as? Activity)?.finish()
+                else { Toast.makeText(context, "برای خروج دوباره دکمه بازگشت را بزنید", Toast.LENGTH_SHORT).show(); lastBackPress = now }
+            }
+        }
+    }
     var calendarType by remember { mutableStateOf(context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("calendar_type", "persian") ?: "persian") }
     val events = remember(revision) { db.events() }
     val people = remember(revision) { db.people() }
@@ -227,9 +241,10 @@ private fun Home(events: List<Event>, calendarType: String, onAdd: () -> Unit, o
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(e.title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp)
-                        Text("${e.person.ifBlank { "بدون نام شخص" }} • ${e.category}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
-                        Text(dateLabels(e.date, calendarType), fontSize = 11.sp, color = Teal)
+                        Text(e.title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp)
+                        Text("${e.person.ifBlank { "بدون نام شخص" }} • ${e.category}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .75f))
+                        Text(dateLabels(e.date, calendarType), fontSize = 13.sp, color = Teal)
+                        Text(countdownLabel(e.date), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Gold, modifier = Modifier.padding(top = 5.dp))
                     }
                     IconButton(onClick = { onEdit(e) }) { Icon(Icons.Default.Edit, null, tint = Teal) }
                     IconButton(onClick = { onDelete(e) }) { Icon(Icons.Default.DeleteOutline, null, tint = Pink) }
@@ -249,6 +264,10 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
     var note by remember { mutableStateOf(initial?.note ?: "") }
     var remind by remember { mutableStateOf(initial?.remind ?: true) }
     var showDate by remember { mutableStateOf(false) }
+    var timeEnabled by remember { mutableStateOf(initial != null) }
+    var selectedHour by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
+    var selectedMinute by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.MINUTE)) }
+    var showTime by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(18.dp)) {
@@ -261,7 +280,15 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(value = dateLabels(date, calendarType), onValueChange = {}, modifier = Modifier.fillMaxWidth(), readOnly = true,
             label = { Text("تاریخ") }, trailingIcon = { IconButton(onClick = { showDate = true }) { Icon(Icons.Default.CalendarMonth, null) } })
-        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = timeEnabled, onCheckedChange = { timeEnabled = it })
+            Text("تعیین ساعت (اختیاری)", fontSize = 14.sp)
+            if (timeEnabled) {
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { showTime = true }) { Text(String.format(Locale.US, "%02d:%02d", selectedHour, selectedMinute), fontSize = 16.sp) }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
         OutlinedTextField(person, { person = it }, Modifier.fillMaxWidth(), label = { Text("نام شخص (اختیاری)") }, singleLine = true)
         if (people.isNotEmpty()) Text("افراد ذخیره‌شده: ${people.joinToString("، ")}", fontSize = 11.sp, color = Teal)
         Spacer(Modifier.height(8.dp))
@@ -279,11 +306,24 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
         Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(remind, { remind = it }); Text("برای این مناسبت یادآوری تنظیم شود", fontSize = 13.sp) }
         if (error) Text("عنوان مناسبت را وارد کن.", color = Pink)
         Spacer(Modifier.weight(1f))
-        Button(onClick = { if (title.isBlank()) error = true else onSave(Event(initial?.id ?: 0, title.trim(), date, person.trim(), category, note.trim(), remind)) },
+        Button(onClick = { if (title.isBlank()) error = true else {
+                val fallback = Calendar.getInstance()
+                val eventDate = Calendar.getInstance().apply {
+                    timeInMillis = date
+                    set(Calendar.HOUR_OF_DAY, if (timeEnabled) selectedHour else fallback.get(Calendar.HOUR_OF_DAY))
+                    set(Calendar.MINUTE, if (timeEnabled) selectedMinute else fallback.get(Calendar.MINUTE))
+                    set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                onSave(Event(initial?.id ?: 0, title.trim(), eventDate, person.trim(), category, note.trim(), remind))
+            } },
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("ذخیره مناسبت", Modifier.padding(6.dp)) }
     }
     if (showDate) {
         InternalCalendarPicker(calendarType = calendarType, initialDate = date, onDismiss = { showDate = false }, onSelect = { date = it; showDate = false })
+    }
+    if (showTime) {
+        TimePickerDialog(context, { _, hour, minute -> selectedHour = hour; selectedMinute = minute }, selectedHour, selectedMinute, true).show()
+        LaunchedEffect(Unit) { showTime = false }
     }
 }
 
@@ -558,6 +598,20 @@ private fun SettingsPage(calendarType: String, darkMode: Boolean, onDarkModeChan
                 Text("اطلاعات فقط روی همین دستگاه نگهداری می‌شود.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
             }
         }
+    }
+}
+
+private fun countdownLabel(targetMillis: Long): String {
+    val remaining = targetMillis - System.currentTimeMillis()
+    if (remaining <= 0L) return "زمان این مناسبت رسیده است"
+    val hourMillis = 60L * 60L * 1000L
+    val dayMillis = 24L * hourMillis
+    return if (remaining >= dayMillis) {
+        val days = (remaining + dayMillis - 1L) / dayMillis
+        "$days روز مانده"
+    } else {
+        val hours = (remaining + hourMillis - 1L) / hourMillis
+        "$hours ساعت مانده"
     }
 }
 
