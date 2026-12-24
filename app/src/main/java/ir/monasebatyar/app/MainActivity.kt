@@ -230,7 +230,7 @@ private fun Home(events: List<Event>, calendarType: String, onAdd: () -> Unit, o
     }
     Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("مناسبت‌های آینده", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.weight(1f)); Text("${events.size} مورد", color = Teal, fontSize = 14.sp
+        Spacer(Modifier.weight(1f)); Text("${events.size} مورد", color = Teal, fontSize = 14.sp)
     }
     if (upcoming.isEmpty()) {
         Column(Modifier.fillMaxWidth().padding(top = 38.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -260,6 +260,7 @@ private fun Home(events: List<Event>, calendarType: String, onAdd: () -> Unit, o
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EventForm(initial: Event?, people: List<String>, calendarType: String, onCancel: () -> Unit, onSave: (Event) -> Unit) {
+    val context = LocalContext.current
     var title by remember { mutableStateOf(initial?.title ?: "") }
     var date by remember { mutableStateOf(initial?.date ?: System.currentTimeMillis()) }
     var person by remember { mutableStateOf(initial?.person ?: "") }
