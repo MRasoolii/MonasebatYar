@@ -290,10 +290,15 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
 @Composable
 private fun InternalCalendarPicker(calendarType: String, initialDate: Long, onDismiss: () -> Unit, onSelect: (Long) -> Unit) {
     var selectedDate by remember(calendarType, initialDate) { mutableLongStateOf(initialDate) }
-    val initialCalendar = remember(calendarType, initialDate) { selectedCalendar(calendarType).apply { timeInMillis = initialDate } }
-    var displayYear by remember(calendarType, initialDate) { mutableIntStateOf(initialCalendar.get(IcuCalendar.YEAR)) }
-    var displayMonth by remember(calendarType, initialDate) { mutableIntStateOf(initialCalendar.get(IcuCalendar.MONTH)) }
-    val monthCalendar = remember(calendarType, displayYear, displayMonth) { selectedCalendar(calendarType).apply { clear(); set(displayYear, displayMonth, 1) } }
+    var visibleMonthMillis by remember(calendarType, initialDate) { mutableLongStateOf(selectedCalendar(calendarType).apply { timeInMillis = initialDate; set(IcuCalendar.DAY_OF_MONTH, 1) }.timeInMillis) }
+    val monthCalendar = remember(calendarType, visibleMonthMillis) { selectedCalendar(calendarType).apply { timeInMillis = visibleMonthMillis; set(IcuCalendar.DAY_OF_MONTH, 1) } }
+    fun shiftVisibleMonth(amount: Int) {
+        visibleMonthMillis = selectedCalendar(calendarType).apply {
+            timeInMillis = visibleMonthMillis
+            add(IcuCalendar.MONTH, amount)
+            set(IcuCalendar.DAY_OF_MONTH, 1)
+        }.timeInMillis
+    }
     val daysInMonth = monthCalendar.getActualMaximum(IcuCalendar.DAY_OF_MONTH)
     val firstDayOffset = (monthCalendar.get(IcuCalendar.DAY_OF_WEEK) + 5) % 7
     val selectedCal = remember(calendarType, selectedDate) { selectedCalendar(calendarType).apply { timeInMillis = selectedDate } }
@@ -303,9 +308,9 @@ private fun InternalCalendarPicker(calendarType: String, initialDate: Long, onDi
     AlertDialog(onDismissRequest = onDismiss, title = { Text("انتخاب تاریخ") },
         text = { Column {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                IconButton(onClick = { if (displayMonth == 0) { displayMonth = monthCalendar.getActualMaximum(IcuCalendar.MONTH); displayYear-- } else displayMonth-- }) { Icon(Icons.Default.ChevronRight, contentDescription = "ماه قبل") }
-                Text("${monthCalendar.getDisplayName(Locale("fa")) ?: (displayMonth + 1)} $displayYear", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
-                IconButton(onClick = { if (displayMonth >= monthCalendar.getActualMaximum(IcuCalendar.MONTH)) { displayMonth = 0; displayYear++ } else displayMonth++ }) { Icon(Icons.Default.ChevronLeft, contentDescription = "ماه بعد") }
+                IconButton(onClick = { shiftVisibleMonth(-1) }) { Icon(Icons.Default.ChevronRight, contentDescription = "ماه قبل") }
+                Text("${monthCalendar.getDisplayName(Locale("fa")) ?: (monthCalendar.get(IcuCalendar.MONTH) + 1)} ${monthCalendar.get(IcuCalendar.YEAR)}", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                IconButton(onClick = { shiftVisibleMonth(1) }) { Icon(Icons.Default.ChevronLeft, contentDescription = "ماه بعد") }
             }
             Row(Modifier.fillMaxWidth()) { listOf("ش", "ی", "د", "س", "چ", "پ", "ج").forEach { Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) } }
             (List(firstDayOffset) { 0 } + (1..daysInMonth).toList()).chunked(7).forEach { week ->
@@ -325,18 +330,25 @@ private fun InternalCalendarPicker(calendarType: String, initialDate: Long, onDi
 }
 @Composable
 private fun MonthCalendar(events: List<Event>, calendarType: String) {
-    val today = remember { selectedCalendar(calendarType).apply { timeInMillis = System.currentTimeMillis() } }
-    var month by remember(calendarType) { mutableIntStateOf(today.get(IcuCalendar.MONTH)) }
-    var year by remember(calendarType) { mutableIntStateOf(today.get(IcuCalendar.YEAR)) }
-    val monthCalendar = remember(calendarType, year, month) { selectedCalendar(calendarType).apply { clear(); set(year, month, 1) } }
+    var visibleMonthMillis by remember(calendarType) { mutableLongStateOf(selectedCalendar(calendarType).apply { timeInMillis = System.currentTimeMillis(); set(IcuCalendar.DAY_OF_MONTH, 1) }.timeInMillis) }
+    val monthCalendar = remember(calendarType, visibleMonthMillis) { selectedCalendar(calendarType).apply { timeInMillis = visibleMonthMillis; set(IcuCalendar.DAY_OF_MONTH, 1) } }
+    val year = monthCalendar.get(IcuCalendar.YEAR)
+    val month = monthCalendar.get(IcuCalendar.MONTH)
     val monthName = monthCalendar.getDisplayName(Locale("fa")) ?: (month + 1).toString()
+    fun shiftVisibleMonth(amount: Int) {
+        visibleMonthMillis = selectedCalendar(calendarType).apply {
+            timeInMillis = visibleMonthMillis
+            add(IcuCalendar.MONTH, amount)
+            set(IcuCalendar.DAY_OF_MONTH, 1)
+        }.timeInMillis
+    }
     val first = (monthCalendar.get(IcuCalendar.DAY_OF_WEEK) + 5) % 7
     val days = monthCalendar.getActualMaximum(IcuCalendar.DAY_OF_MONTH)
     Column {
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (month == 0) { month = 11; year-- } else month-- }) { Icon(Icons.Default.ChevronRight, null) }
+            IconButton(onClick = { shiftVisibleMonth(-1) }) { Icon(Icons.Default.ChevronRight, null) }
             Text("$monthName $year", Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            IconButton(onClick = { if (month == 11) { month = 0; year++ } else month++ }) { Icon(Icons.Default.ChevronLeft, null) }
+            IconButton(onClick = { shiftVisibleMonth(1) }) { Icon(Icons.Default.ChevronLeft, null) }
         }
         Row(Modifier.fillMaxWidth()) {
             listOf("ش", "ی", "د", "س", "چ", "پ", "ج").forEach { Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, color = Teal, fontWeight = FontWeight.Bold) }
