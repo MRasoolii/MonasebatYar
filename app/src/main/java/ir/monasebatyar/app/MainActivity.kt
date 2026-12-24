@@ -411,7 +411,7 @@ private fun EventForm(initial: Event?, people: List<String>, calendarType: Strin
     }
     LaunchedEffect(showTime) {
         if (showTime) {
-            TimePickerDialog(context, { _, hour, minute -> selectedHour = hour; selectedMinute = minute; timeChosen = true; showTime = false }, selectedHour, selectedMinute, true)
+            TimePickerDialog(context, { _, hour, minute -> selectedHour = hour; selectedMinute = minute; timeChosen = true; showTime = false }, selectedHour, selectedMinute, false)
                 .apply { setOnDismissListener { showTime = false } }.show()
         }
     }
@@ -458,7 +458,7 @@ private fun InternalCalendarPicker(calendarType: String, initialDate: Long, onDi
     }
 
     val daysInMonth = monthCalendar.getActualMaximum(IcuCalendar.DAY_OF_MONTH)
-    val firstDayOffset = (monthCalendar.get(IcuCalendar.DAY_OF_WEEK) + 5) % 7
+    val firstDayOffset = monthCalendar.get(IcuCalendar.DAY_OF_WEEK) % 7
     val selectedCal = remember(calendarType, selectedDate) {
         selectedCalendar(calendarType).apply { timeInMillis = selectedDate }
     }
@@ -610,7 +610,7 @@ private fun MonthCalendar(events: List<Event>, calendarType: String) {
             set(IcuCalendar.DAY_OF_MONTH, 1)
         }.timeInMillis
     }
-    val first = (monthCalendar.get(IcuCalendar.DAY_OF_WEEK) + 5) % 7
+    val first = monthCalendar.get(IcuCalendar.DAY_OF_WEEK) % 7
     val days = monthCalendar.getActualMaximum(IcuCalendar.DAY_OF_MONTH)
     Column {
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
